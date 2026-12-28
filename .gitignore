@@ -1,0 +1,9 @@
+
+venv/
+__pycache__/
+*.pyc
+history.db
+*.db
+knee_model.pt
+osteoporosis_model.pkl
+osteoporosis_model_old.pkl
