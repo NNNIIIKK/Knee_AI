@@ -1,7 +1,6 @@
 
 import streamlit as st
 import torch
-import sqlite3
 from PIL import Image
 from torchvision import transforms
 from pathlib import Path
@@ -13,8 +12,6 @@ from datetime import datetime
 
 BASE_DIR = Path(__file__).parent
 MODEL_PATH = BASE_DIR / "knee_model_new.pt"
-DB_PATH = BASE_DIR / "history.db"
-
 CLASSES = ["Normal", "Osteoporosis"]
 
 st.set_page_config(
@@ -23,6 +20,10 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# История изолирована для каждого посетителя и хранится в его сессии.
+if "analysis_history" not in st.session_state:
+    st.session_state["analysis_history"] = []
 
 # =========================
 # СТИЛЬ ИНТЕРФЕЙСА
@@ -34,6 +35,11 @@ st.markdown("""
 
     html, body, [class*="css"] {
         font-family: 'Inter', sans-serif;
+        color-scheme: light !important;
+    }
+
+    :root {
+        color-scheme: light !important;
     }
 
     .stApp {
@@ -168,48 +174,20 @@ st.markdown("""
 # БАЗА ДАННЫХ
 # =========================
 
-def init_database():
-    with sqlite3.connect(DB_PATH) as connection:
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS analyses (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                date TEXT NOT NULL,
-                filename TEXT NOT NULL,
-                prediction TEXT NOT NULL,
-                normal_score REAL NOT NULL,
-                osteoporosis_score REAL NOT NULL
-            )
-        """)
-        connection.commit()
-
-
 def save_analysis(filename, prediction, normal, osteoporosis):
-    with sqlite3.connect(DB_PATH) as connection:
-        connection.execute("""
-            INSERT INTO analyses
-            (date, filename, prediction, normal_score, osteoporosis_score)
-            VALUES (?, ?, ?, ?, ?)
-        """, (
-            datetime.now().strftime("%d.%m.%Y %H:%M"),
-            filename,
-            prediction,
-            normal,
-            osteoporosis
-        ))
-        connection.commit()
+    """Сохраняет анализ только в текущей пользовательской сессии."""
+    st.session_state["analysis_history"].insert(0, {
+        "date": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "filename": filename,
+        "prediction": prediction,
+        "normal_score": normal,
+        "osteoporosis_score": osteoporosis
+    })
 
 
 def get_history():
-    with sqlite3.connect(DB_PATH) as connection:
-        return connection.execute("""
-            SELECT date, filename, prediction,
-                   normal_score, osteoporosis_score
-            FROM analyses
-            ORDER BY id DESC
-        """).fetchall()
-
-
-init_database()
+    """Возвращает историю только текущей пользовательской сессии."""
+    return st.session_state["analysis_history"]
 
 
 # =========================
@@ -501,12 +479,16 @@ elif page == "История анализов":
     st.markdown(
         '<div class="page-title">История анализов</div>'
         '<div class="page-subtitle">'
-        'Список ранее выполненных классификаций'
+        'Список анализов, выполненных в текущей сессии'
         '</div>',
         unsafe_allow_html=True
     )
 
     history = get_history()
+    st.caption(
+        "История видна только в текущей сессии браузера. "
+        "После завершения сессии она может быть очищена."
+    )
 
     if history:
 
@@ -516,22 +498,20 @@ elif page == "История анализов":
 
         for item in history:
 
-            date, filename, prediction, normal, osteoporosis = item
-
             with st.container(border=True):
 
                 col1, col2 = st.columns([2, 1])
 
                 with col1:
-                    st.markdown(f"**{filename}**")
-                    st.caption(date)
+                    st.markdown(f"**{item['filename']}**")
+                    st.caption(item["date"])
 
                 with col2:
-                    st.markdown(f"**{prediction}**")
+                    st.markdown(f"**{item['prediction']}**")
 
                 st.caption(
-                    f"Normal: {normal:.2f}%  |  "
-                    f"Osteoporosis: {osteoporosis:.2f}%"
+                    f"Normal: {item['normal_score']:.2f}%  |  "
+                    f"Osteoporosis: {item['osteoporosis_score']:.2f}%"
                 )
 
     else:
@@ -593,7 +573,7 @@ elif page == "О модели":
     - PyTorch — выполнение модели.
     - ResNet18 — архитектура нейронной сети.
     - Streamlit — веб-интерфейс.
-    - SQLite — хранение истории анализов.
+    - Streamlit Session State — хранение истории в рамках сессии посетителя.
     - Pillow и Torchvision — обработка изображений.
     """)
 
