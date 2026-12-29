@@ -244,8 +244,7 @@ with st.sidebar:
         "НАВИГАЦИЯ",
         [
             "Анализ снимка",
-            "История анализов",
-            "О модели"
+            "История анализов"
         ],
         label_visibility="visible"
     )
@@ -426,7 +425,7 @@ if page == "Анализ снимка":
 
         if result:
 
-            st.markdown('<div class="panel">', unsafe_allow_html=True)
+            
 
             st.markdown(
                 '<div class="result-label">ПРЕДСКАЗАННЫЙ КЛАСС</div>',
@@ -452,7 +451,7 @@ if page == "Анализ снимка":
             )
             st.progress(result["osteoporosis"])
 
-            st.markdown('</div>', unsafe_allow_html=True)
+            
 
             st.caption(
                 "Оценки классификатора не являются вероятностью "
